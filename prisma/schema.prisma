@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id               String   @id @default(uuid())
+  phoneNumber      String   @unique
+  displayName      String?
+  timezone         String   @default("Asia/Kolkata")
+  quietHoursStart  Int      @default(22) // 10 PM
+  quietHoursEnd    Int      @default(8)  // 8 AM
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  memoryState      MemoryState?
+  permanentContext PermanentContext[]
+  reminders        Reminder[]
+}
+
+model MemoryState {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Serialized HRR memory vector (fixed-size float array)
+  memoryVector    Json     @default("[]")
+  
+  // Map of key -> { vector: number[], recallCount: number }
+  keyIndex        Json     @default("{}")
+  
+  vectorDimension Int      @default(1024)
+  updatedAt       DateTime @updatedAt
+}
+
+model PermanentContext {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  key       String
+  value     String
+  source    String   @default("promoted") // "promoted" | "manual"
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+}
+
+model Reminder {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  message     String
+  triggerAt   DateTime
+  isDelivered Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([triggerAt, isDelivered])
+}
